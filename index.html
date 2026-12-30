@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Fuse — the daily merge challenge. One board. Everyone. Every day. Merge tiles, share your grid, keep the streak.">
+<meta property="og:title" content="Fuse — the daily merge challenge">
+<meta property="og:description" content="One board. Everyone. Every day. Can you out-merge the world?">
+<meta property="og:image" content="og-image.png">
+<title>Fuse — the daily merge challenge</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; overflow:hidden; background:#0b0f1e; color:#e8ecf5;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang TC","Noto Sans TC",sans-serif; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center;
+    background:radial-gradient(ellipse at 50% -10%, #1a2342 0%, #0b0f1e 55%); touch-action:none; user-select:none; -webkit-user-select:none; }
+
+  .screen { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px; z-index:20; text-align:center; transition:opacity .4s ease;
+    background:radial-gradient(ellipse at 50% 20%, rgba(26,35,66,.9), rgba(11,15,30,.97)); }
+  .screen.hidden { opacity:0; pointer-events:none; }
+
+  .logo { font-size:64px; font-weight:900; letter-spacing:-2px;
+    background:linear-gradient(135deg,#60a5fa,#34d399,#fbbf24);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .tagline { margin-top:8px; font-size:15px; color:#8fa0c0; letter-spacing:2px; text-transform:uppercase; }
+  .daily-num { margin-top:4px; font-size:13px; color:#5d6b88; letter-spacing:1px; }
+
+  .btn { margin-top:14px; width:min(340px,82vw); padding:16px 20px; border:none; border-radius:16px;
+    font-size:17px; font-weight:800; letter-spacing:.5px; cursor:pointer; color:#06121f;
+    background:linear-gradient(135deg,#60a5fa,#34d399); box-shadow:0 8px 28px rgba(52,211,153,.3);
+    transition:transform .1s ease; }
+  .btn:active { transform:scale(.96); }
+  .btn.ghost { background:rgba(255,255,255,.07); color:#cdd8ee; box-shadow:none; border:1px solid rgba(255,255,255,.16); font-weight:600; }
+  .btn.share { background:linear-gradient(135deg,#fbbf24,#f97316); }
+  .btn.small { width:auto; padding:11px 24px; font-size:14px; border-radius:12px; }
+
+  .home-stats { margin-top:26px; display:flex; gap:30px; font-size:12px; color:#7f90b2; }
+  .home-stats b { display:block; font-size:22px; color:#e8ecf5; margin-top:2px; }
+  .streak { margin-top:18px; font-size:14px; color:#fbbf24; font-weight:700; }
+  .howto { margin-top:24px; font-size:12px; color:#5d6b88; line-height:1.7; max-width:320px; }
+
+  /* game screen */
+  #gameScreen { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; z-index:10;
+    padding:calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom)); }
+  #gameScreen.hidden { display:none; }
+  .topbar { width:100%; max-width:440px; display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .scorebox { text-align:center; }
+  .scorebox .label { font-size:10px; letter-spacing:2px; color:#7f90b2; text-transform:uppercase; }
+  .scorebox .val { font-size:26px; font-weight:800; color:#fff; }
+  #backBtn { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15); color:#9fb0d0;
+    border-radius:10px; padding:8px 14px; font-size:13px; cursor:pointer; }
+  #boardWrap { position:relative; width:min(92vw,440px); aspect-ratio:1; }
+  #board { position:absolute; inset:0; width:100%; height:100%; }
+  .hint { margin-top:14px; font-size:12px; color:#5d6b88; letter-spacing:1px; }
+
+  /* game over */
+  #overScreen .big { font-size:56px; font-weight:900; color:#fff; margin-top:6px; text-shadow:0 0 40px rgba(96,165,250,.4); }
+  #overScreen .sub { font-size:14px; color:#8fa0c0; margin-top:4px; }
+  .newbest { margin-top:10px; font-size:15px; font-weight:800; color:#fbbf24; animation:pulse 1.2s ease infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.7;transform:scale(1.05)} }
+  #gridPreview { margin-top:18px; font-family:"Menlo","Consolas",monospace; font-size:26px; line-height:1.25;
+    letter-spacing:4px; white-space:pre; color:#cdd8ee; background:rgba(255,255,255,.04);
+    padding:14px 18px; border-radius:14px; border:1px solid rgba(255,255,255,.1); }
+  .btnrow { display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; justify-content:center; }
+  .toast { position:fixed; bottom:calc(30px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%) translateY(20px);
+    background:rgba(20,28,50,.95); border:1px solid rgba(96,165,250,.4); color:#cdd8ee; padding:12px 22px;
+    border-radius:12px; font-size:14px; opacity:0; pointer-events:none; transition:all .3s ease; z-index:50; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- GAME -->
+  <div id="gameScreen" class="hidden">
+    <div class="topbar">
+      <button id="backBtn">← Menu</button>
+      <div class="scorebox"><div class="label">Score</div><div class="val" id="scoreEl">0</div></div>
+      <div class="scorebox"><div class="label">Best</div><div class="val" id="bestEl">0</div></div>
+    </div>
+    <div id="boardWrap"><canvas id="board"></canvas></div>
+    <div class="hint" id="modeHint">swipe or use arrow keys to merge</div>
+  </div>
+
+  <!-- HOME -->
+  <div class="screen" id="homeScreen">
+    <div class="logo">Fuse</div>
+    <div class="tagline">the daily merge challenge</div>
+    <div class="daily-num" id="dailyNum"></div>
+    <button class="btn" id="btnDaily">▶ &nbsp;Play Today's Board</button>
+    <button class="btn ghost" id="btnPractice">Practice (random boards)</button>
+    <div class="home-stats">
+      <div>Today's best<b id="homeToday">—</b></div>
+      <div>All-time best<b id="homeAllTime">0</b></div>
+    </div>
+    <div class="streak" id="streakEl"></div>
+    <div class="howto">
+      Merge matching tiles to grow them. Everyone on Earth gets the <b>same board every day</b>.<br>
+      One scored run per day — share your grid, defend your streak.
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="screen hidden" id="overScreen">
+    <div class="tagline" id="overMode">DAILY BOARD</div>
+    <div class="big" id="overScore">0</div>
+    <div class="sub" id="overSub">best tile: 0</div>
+    <div class="newbest hidden" id="overNewBest">★ NEW PERSONAL BEST ★</div>
+    <div id="gridPreview"></div>
+    <div class="btnrow">
+      <button class="btn small share" id="btnShare">📋 Share grid</button>
+      <button class="btn small ghost" id="btnRetry">Retry board</button>
+      <button class="btn small ghost" id="btnMenu">Menu</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Fuse — the daily merge challenge
+   Single-file PWA. Daily-seeded 4x4 merge puzzle + Wordle-style
+   emoji grid sharing + streaks. No dependencies, no backend.
+   ============================================================ */
+
+const SIZE = 4;
+const $ = id => document.getElementById(id);
+
+// ---------- storage ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+// ---------- deterministic PRNG ----------
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function todayStr() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function dailyNumber() { return Math.floor(Date.now() / 86400000); }
+
+// ---------- tile palette ----------
+const TILE_COLORS = {
+  2: "#3b82f6", 4: "#06b6d4", 8: "#10b981", 16: "#84cc16", 32: "#eab308",
+  64: "#f97316", 128: "#ef4444", 256: "#ec4899", 512: "#a855f7", 1024: "#8b5cf6",
+  2048: "#fbbf24", 4096: "#f43f5e", 8192: "#fb7185"
+};
+function tileColor(v) { return TILE_COLORS[v] || "#e11d48"; }
+const GRID_EMOJI = {
+  0: "⬜", 2: "🔵", 4: "🟦", 8: "🟢", 16: "🟩", 32: "🟡", 64: "🟨",
+  128: "🟠", 256: "🟧", 512: "🔴", 1024: "🟥", 2048: "🟣", 4096: "🟪", 8192: "⬛"
+};
+
+// ---------- audio ----------
+const AudioFX = {
+  ctx: null, master: null,
+  ensure() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain(); this.master.gain.value = 0.4;
+    this.master.connect(this.ctx.destination);
+  },
+  tone(freq, dur, vol, type, when) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = (when || c.currentTime);
+    const o = c.createOscillator(); o.type = type || "sine"; o.frequency.value = freq;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.05);
+  },
+  slide() { this.tone(220, 0.06, 0.04, "triangle"); },
+  merge(value) {
+    const step = Math.log2(value); // 2->1, 4->2, ...
+    const freq = 220 * Math.pow(2, Math.min(step, 12) / 6);
+    this.tone(freq, 0.25, 0.12, "sine");
+    this.tone(freq * 1.5, 0.2, 0.05, "sine");
+  },
+  gameOver() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [330, 262, 196].forEach((f, i) => this.tone(f, 0.4, 0.1, "sine", t + i * 0.18));
+  },
+  chime() { this.tone(880, 0.15, 0.08, "sine"); this.tone(1320, 0.15, 0.06, "sine"); }
+};
+
+// ---------- game state ----------
+const G = {
+  grid: null,          // grid[r][c] = {id, value, r, c} | null
+  tileId: 0,
+  score: 0,
+  mode: "daily",       // 'daily' | 'practice'
+  seed: 0,
+  spawnSeq: [],
+  spawnCount: 0,
+  posRng: null,
+  running: false,
+  over: false,
+  visuals: new Map(),  // tileId -> {x,y,tx,ty,scale,alpha,ghost,value}
+  boardPx: 0, cell: 0, gap: 0
+};
+
+function initSeed(seed) {
+  const rng = mulberry32(seed);
+  G.spawnSeq = [];
+  for (let i = 0; i < 20000; i++) G.spawnSeq.push(rng() < 0.9 ? 2 : 4);
+  G.posRng = mulberry32((seed ^ 0x9E3779B9) >>> 0);
+  G.spawnCount = 0;
+}
+
+function emptyCells() {
+  const cells = [];
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (!G.grid[r][c]) cells.push([r, c]);
+  return cells;
+}
+
+function spawnTile() {
+  const cells = emptyCells();
+  if (!cells.length) return null;
+  const [r, c] = cells[Math.floor(G.posRng() * cells.length)];
+  const value = G.spawnSeq[G.spawnCount++ % G.spawnSeq.length];
+  const t = { id: ++G.tileId, value, r, c };
+  G.grid[r][c] = t;
+  return t;
+}
+
+function inBounds(r, c) { return r >= 0 && r < SIZE && c >= 0 && c < SIZE; }
+const VECTORS = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
+
+function buildTraversals(dr, dc) {
+  const rows = [0, 1, 2, 3], cols = [0, 1, 2, 3];
+  if (dr === 1) rows.reverse();
+  if (dc === 1) cols.reverse();
+  return { rows, cols };
+}
+
+// Pure move logic. Returns {moved, gained, plan}. plan drives animation.
+function doMove(dir) {
+  const [dr, dc] = VECTORS[dir];
+  const { rows, cols } = buildTraversals(dr, dc);
+  let moved = false, gained = 0;
+  const mergedIds = new Set();
+  const plan = { moves: [], merges: [], spawns: [] };
+
+  for (const r of rows) {
+    for (const c of cols) {
+      const tile = G.grid[r][c];
+      if (!tile) continue;
+      let nr = r, nc = c;
+      while (inBounds(nr + dr, nc + dc) && !G.grid[nr + dr][nc + dc]) { nr += dr; nc += dc; }
+      const nextR = nr + dr, nextC = nc + dc;
+      if (inBounds(nextR, nextC)) {
+        const next = G.grid[nextR][nextC];
+        if (next && next.value === tile.value && !mergedIds.has(next.id) && !mergedIds.has(tile.id)) {
+          G.grid[r][c] = null;
+          next.value *= 2;
+          mergedIds.add(next.id);
+          gained += next.value;
+          moved = true;
+          plan.merges.push({ sourceId: tile.id, targetId: next.id, toR: nextR, toC: nextC, newValue: next.value, sourceValue: tile.value });
+          continue;
+        }
+      }
+      if (nr !== r || nc !== c) {
+        G.grid[r][c] = null;
+        G.grid[nr][nc] = tile;
+        moved = true;
+        plan.moves.push({ id: tile.id, toR: nr, toC: nc });
+      }
+    }
+  }
+  if (moved) {
+    const t = spawnTile();
+    if (t) plan.spawns.push({ id: t.id, r: t.r, c: t.c, value: t.value });
+    G.score += gained;
+  }
+  return { moved, gained, plan };
+}
+
+function canMove() {
+  if (emptyCells().length) return true;
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+    const v = G.grid[r][c].value;
+    if (r + 1 < SIZE && G.grid[r + 1][c].value === v) return true;
+    if (c + 1 < SIZE && G.grid[r][c + 1].value === v) return true;
+  }
+  return false;
+}
+
+function highestTile() {
+  let h = 0;
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (G.grid[r][c]) h = Math.max(h, G.grid[r][c].value);
+  return h;
+}
+
+// ---------- game flow ----------
+function startGame(mode) {
+  AudioFX.ensure();
+  G.mode = mode;
+  G.seed = mode === "daily" ? hashStr("fuse-" + todayStr()) : (Math.random() * 0xFFFFFFFF) >>> 0;
+  initSeed(G.seed);
+  G.grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+  G.score = 0;
+  G.over = false;
+  G.running = true;
+  G.visuals.clear();
+  const t1 = spawnTile(), t2 = spawnTile();
+  for (const t of [t1, t2]) if (t) addVisual(t, true);
+  $("modeHint").textContent = mode === "daily"
+    ? "today's board — everyone gets this exact run"
+    : "practice — random boards, not scored";
+  showGame();
+  updateHud();
+}
+
+function addVisual(tile, popIn) {
+  const p = cellCenter(tile.r, tile.c);
+  G.visuals.set(tile.id, {
+    x: p.x, y: p.y, tx: p.x, ty: p.y,
+    scale: popIn ? 0 : 1, alpha: 1, ghost: false, value: tile.value
+  });
+}
+
+function applyPlan(plan) {
+  // moves: retarget visuals
+  for (const m of plan.moves) {
+    const v = G.visuals.get(m.id);
+    if (v) { const p = cellCenter(m.toR, m.toC); v.tx = p.x; v.ty = p.y; }
+  }
+  // merges: ghost the source, pop the target with new value
+  for (const mg of plan.merges) {
+    const sv = G.visuals.get(mg.sourceId);
+    const p = cellCenter(mg.toR, mg.toC);
+    if (sv) {
+      G.visuals.set(mg.sourceId, { x: sv.x, y: sv.y, tx: p.x, ty: p.y, scale: 1, alpha: 1, ghost: true, value: mg.sourceValue });
+    }
+    const tv = G.visuals.get(mg.targetId);
+    if (tv) { tv.value = mg.newValue; tv.scale = 1.45; tv.tx = p.x; tv.ty = p.y; }
+  }
+  // spawns: pop in
+  for (const sp of plan.spawns) {
+    const p = cellCenter(sp.r, sp.c);
+    G.visuals.set(sp.id, { x: p.x, y: p.y, tx: p.x, ty: p.y, scale: 0, alpha: 1, ghost: false, value: sp.value });
+  }
+}
+
+function handleMove(dir) {
+  if (!G.running || G.over) return;
+  const res = doMove(dir);
+  if (!res.moved) return;
+  AudioFX.slide();
+  applyPlan(res.plan);
+  if (res.gained > 0) {
+    // pick the highest merged value for the sound
+    let maxV = 0; for (const mg of res.plan.merges) maxV = Math.max(maxV, mg.newValue);
+    if (maxV) AudioFX.merge(maxV);
+    if (navigator.vibrate) { try { navigator.vibrate(maxV >= 128 ? 25 : 12); } catch (e) {} }
+  }
+  updateHud();
+  if (!canMove()) endGame();
+}
+
+function endGame() {
+  G.running = false; G.over = true;
+  AudioFX.gameOver();
+  const best = G.mode === "daily" ? store.get("fuse_best_daily_" + todayStr(), 0) : store.get("fuse_best_alltime", 0);
+  const isBest = G.score > best;
+  if (G.mode === "daily") store.set("fuse_best_daily_" + todayStr(), Math.max(best, G.score));
+  store.set("fuse_best_alltime", Math.max(store.get("fuse_best_alltime", 0), G.score));
+  // streak (daily only, on first completion of the day)
+  if (G.mode === "daily") updateStreak();
+  showOver(isBest);
+}
+
+function updateStreak() {
+  const st = store.get("fuse_streak", { last: "", count: 0 });
+  const today = todayStr();
+  if (st.last === today) return;
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const yest = y.getFullYear() + "-" + String(y.getMonth() + 1).padStart(2, "0") + "-" + String(y.getDate()).padStart(2, "0");
+  st.count = st.last === yest ? st.count + 1 : 1;
+  st.last = today;
+  store.set("fuse_streak", st);
+}
+
+// ---------- rendering ----------
+const cv = $("board");
+const ctx = cv.getContext("2d");
+let DPR = 1;
+
+function layoutBoard() {
+  const wrap = $("boardWrap");
+  const px = wrap.clientWidth;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = px * DPR; cv.height = px * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  G.boardPx = px;
+  G.gap = px * 0.025;
+  G.cell = (px - G.gap * (SIZE + 1)) / SIZE;
+}
+function cellCenter(r, c) {
+  return {
+    x: G.gap + c * (G.cell + G.gap) + G.cell / 2,
+    y: G.gap + r * (G.cell + G.gap) + G.cell / 2
+  };
+}
+
+function roundRect(x, y, w, h, rad) {
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+let lastFrame = performance.now();
+function renderLoop(now) {
+  const dt = Math.min((now - lastFrame) / 1000, 0.05);
+  lastFrame = now;
+  if (!$("gameScreen").classList.contains("hidden")) {
+    drawBoard(dt);
+  }
+  requestAnimationFrame(renderLoop);
+}
+
+function drawBoard(dt) {
+  const px = G.boardPx;
+  ctx.clearRect(0, 0, px, px);
+  // board background
+  ctx.fillStyle = "rgba(255,255,255,0.05)";
+  roundRect(0, 0, px, px, px * 0.04); ctx.fill();
+  // empty cells
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+    const p = cellCenter(r, c);
+    ctx.fillStyle = "rgba(255,255,255,0.045)";
+    roundRect(p.x - G.cell / 2, p.y - G.cell / 2, G.cell, G.cell, G.cell * 0.12); ctx.fill();
+  }
+  // update + draw visuals
+  const toDelete = [];
+  for (const [id, v] of G.visuals) {
+    const k = Math.min(1, dt * 16);
+    v.x += (v.tx - v.x) * k;
+    v.y += (v.ty - v.y) * k;
+    if (v.ghost) {
+      v.alpha -= dt * 5;
+      if (v.alpha <= 0) { toDelete.push(id); continue; }
+    } else {
+      v.scale += (1 - v.scale) * Math.min(1, dt * 11);
+    }
+    const size = G.cell * v.scale;
+    if (size <= 0.5) continue;
+    const color = tileColor(v.value);
+    ctx.save();
+    ctx.globalAlpha = v.alpha;
+    // glow for high tiles
+    if (v.value >= 128) { ctx.shadowColor = color; ctx.shadowBlur = G.cell * 0.3; }
+    ctx.fillStyle = color;
+    roundRect(v.x - size / 2, v.y - size / 2, size, size, size * 0.12); ctx.fill();
+    ctx.shadowBlur = 0;
+    // number
+    if (v.scale > 0.6) {
+      const digits = String(v.value).length;
+      const fs = G.cell * (digits <= 2 ? 0.42 : digits === 3 ? 0.34 : digits === 4 ? 0.27 : 0.22) * v.scale;
+      ctx.font = `800 ${fs}px -apple-system,Segoe UI,Roboto,sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = v.value >= 8 ? "rgba(255,255,255,0.95)" : "rgba(10,15,30,0.85)";
+      ctx.fillText(String(v.value), v.x, v.y + G.cell * 0.02);
+    }
+    ctx.restore();
+  }
+  for (const id of toDelete) G.visuals.delete(id);
+}
+
+// ---------- HUD / screens ----------
+function updateHud() {
+  $("scoreEl").textContent = G.score;
+  $("bestEl").textContent = G.mode === "daily"
+    ? store.get("fuse_best_daily_" + todayStr(), 0)
+    : store.get("fuse_best_alltime", 0);
+}
+function showGame() {
+  $("homeScreen").classList.add("hidden");
+  $("overScreen").classList.add("hidden");
+  $("gameScreen").classList.remove("hidden");
+  layoutBoard();
+}
+function showHome() {
+  $("gameScreen").classList.add("hidden");
+  $("overScreen").classList.add("hidden");
+  $("homeScreen").classList.remove("hidden");
+  refreshHome();
+}
+function showOver(isBest) {
+  $("overMode").textContent = G.mode === "daily" ? "DAILY BOARD #" + dailyNumber() : "PRACTICE";
+  $("overScore").textContent = G.score;
+  $("overSub").textContent = "best tile: " + highestTile();
+  $("overNewBest").classList.toggle("hidden", !isBest);
+  $("gridPreview").textContent = gridToEmoji();
+  $("gameScreen").classList.add("hidden");
+  $("overScreen").classList.remove("hidden");
+}
+function refreshHome() {
+  $("dailyNum").textContent = "board #" + dailyNumber() + " · " + todayStr();
+  $("homeToday").textContent = store.get("fuse_best_daily_" + todayStr(), null) ?? "—";
+  $("homeAllTime").textContent = store.get("fuse_best_alltime", 0);
+  const st = store.get("fuse_streak", { last: "", count: 0 });
+  $("streakEl").textContent = st.count > 0 ? "🔥 " + st.count + "-day streak" : "";
+}
+
+// ---------- sharing ----------
+function gridToEmoji() {
+  let out = "";
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const t = G.grid[r][c];
+      out += GRID_EMOJI[t ? t.value : 0] || "⬛";
+    }
+    out += "\n";
+  }
+  return out.trim();
+}
+function shareText() {
+  const title = G.mode === "daily" ? "Fuse #" + dailyNumber() : "Fuse (practice)";
+  return `Fuse #${dailyNumber()} · ${todayStr()}\n${gridToEmoji().trim()}\nScore ${G.score} · best tile ${highestTile()}\n${location.href.split("?")[0]}`;
+}
+async function share() {
+  const txt = shareText();
+  AudioFX.ensure(); AudioFX.chime();
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "Fuse", text: txt });
+      toast("Shared!");
+    } else {
+      await navigator.clipboard.writeText(txt);
+      toast("Grid copied — paste it anywhere!");
+    }
+  } catch (e) {
+    try { await navigator.clipboard.writeText(txt); toast("Grid copied!"); }
+    catch (e2) { toast("Copy failed — long-press the grid above"); }
+  }
+}
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+// ---------- input ----------
+window.addEventListener("keydown", e => {
+  const map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
+  const dir = map[e.key];
+  if (dir && !$("gameScreen").classList.contains("hidden")) { e.preventDefault(); handleMove(dir); }
+});
+let touchStart = null;
+cv.addEventListener("pointerdown", e => { AudioFX.ensure(); touchStart = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener("pointerup", e => {
+  if (!touchStart) return;
+  const dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
+  touchStart = null;
+  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return; // tap, not swipe
+  if (Math.abs(dx) > Math.abs(dy)) handleMove(dx > 0 ? "right" : "left");
+  else handleMove(dy > 0 ? "down" : "up");
+});
+
+// ---------- wiring ----------
+$("btnDaily").addEventListener("click", () => startGame("daily"));
+$("btnPractice").addEventListener("click", () => startGame("practice"));
+$("btnRetry").addEventListener("click", () => startGame(G.mode));
+$("btnMenu").addEventListener("click", showHome);
+$("backBtn").addEventListener("click", () => { if (G.running && !G.over) { /* confirm-less end */ } showHome(); });
+$("btnShare").addEventListener("click", share);
+window.addEventListener("resize", () => { if (!$("gameScreen").classList.contains("hidden")) layoutBoard(); });
+
+// ---------- boot ----------
+refreshHome();
+showHome();
+requestAnimationFrame(renderLoop);
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>

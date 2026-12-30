@@ -1,0 +1,16 @@
+{
+  "name": "Fuse — the daily merge challenge",
+  "short_name": "Fuse",
+  "description": "One board. Everyone. Every day. Merge tiles, share your grid, keep the streak.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0f1e",
+  "theme_color": "#0b0f1e",
+  "categories": ["games", "puzzle"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
